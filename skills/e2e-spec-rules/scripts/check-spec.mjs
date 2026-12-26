@@ -2,7 +2,7 @@
 // node check-spec.mjs <spec file>...   list the disqualified patterns in each spec
 // Prints one line per finding (file:line  rule  why) and exits 1 when there is any.
 // Reads the files it is given and nothing else. No network, no writes.
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const rules = [
@@ -30,7 +30,7 @@ export function scan(text) {
   return findings;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const files = process.argv.slice(2);
   if (files.length === 0) {
     console.error("usage: node check-spec.mjs <spec file>...");

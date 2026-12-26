@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 // node scripts/check-spec.test.mjs   check that the spec scan flags every rule and passes a clean spec
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { scan } from "../skills/e2e-spec-rules/scripts/check-spec.mjs";
 
 const bad = {
@@ -35,4 +40,17 @@ test("owner sees no Remove action on their own row", async ({ page }) => {
 `;
 assert.deepEqual(scan(good), []);
 assert.equal(scan("\n\nawait page.waitForTimeout(5);")[0].line, 3);
+
+const dir = mkdtempSync(join(tmpdir(), "check-spec-"));
+try {
+  const skill = fileURLToPath(new URL("../skills/e2e-spec-rules", import.meta.url));
+  symlinkSync(skill, join(dir, "skill"), "junction");
+  const spec = join(dir, "bad.spec.ts");
+  writeFileSync(spec, bad.sleep);
+  const run = spawnSync(process.execPath, [join(dir, "skill/scripts/check-spec.mjs"), spec], { encoding: "utf8" });
+  assert.equal(run.status, 1, "scan run through a symlinked skill directory");
+  assert.match(run.stdout, /:1  sleep  /);
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}
 console.log("check-spec ok");
